@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendir gastos · Cromtek</title>
+<style>
+  :root { --fondo: #f6f7f9; --papel: #fff; --tinta: #1d2330; --suave: #5d6677; --linea: #dfe3ea; --acento: #1f5fbf; --acento-suave: #e8f0fc; --verde: #1d7a46; --verde-suave: #e6f4ec; --rojo: #b3261e; --rojo-suave: #fbeaea; --ambar: #8a5a00; --ambar-suave: #fff4dc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tinta); background: var(--fondo); }
+  header { background: var(--papel); border-bottom: 1px solid var(--linea); position: sticky; top: 0; z-index: 5; }
+  header .fila, main { max-width: 560px; margin: 0 auto; padding: 10px 16px; }
+  header .fila { display: flex; justify-content: space-between; align-items: center; } header b { font-size: 17px; }
+  main { padding-bottom: 90px; }
+  nav { max-width: 560px; margin: 0 auto; display: flex; } nav button { flex: 1; border: 0; background: none; font: inherit; padding: 12px 0; color: var(--suave); border-bottom: 3px solid transparent; }
+  nav button.activo { color: var(--acento); font-weight: 600; border-color: var(--acento); }
+  h2 { font-size: 20px; margin: 14px 0 4px; } h3 { font-size: 16px; margin: 22px 0 8px; }
+  .sub, .det { color: var(--suave); font-size: 14px; } p.sub { margin: 0 0 12px; }
+  .caja { background: var(--papel); border: 1px solid var(--linea); border-radius: 12px; padding: 14px; margin: 10px 0; }
+  .numero { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .par { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } .par + .par { margin-top: 4px; } .m { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .b { font: inherit; border: 1px solid var(--linea); background: var(--papel); color: var(--tinta); padding: 11px 16px; border-radius: 10px; min-height: 44px; }
+  .b.primario { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; } .b.verde { background: var(--verde); border-color: var(--verde); color: #fff; font-weight: 600; }
+  .b.ancho { width: 100%; margin-top: 10px; } .b:disabled { opacity: .5; } .link { font: inherit; font-size: 14px; border: 0; background: none; color: var(--acento); padding: 10px 14px 10px 0; min-height: 44px; }
+  label, fieldset legend { display: block; font-size: 14px; font-weight: 600; margin: 16px 0 6px; padding: 0; } fieldset { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; } fieldset legend { margin: 0 0 6px; }
+  input:not([type=file]), textarea { width: 100%; font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); color: var(--tinta); }
+  .ops { display: flex; flex-wrap: wrap; gap: 8px; } .ops button { font: inherit; font-size: 15px; padding: 9px 13px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); color: var(--tinta); text-align: left; } .ops button[aria-pressed=true] { background: var(--acento-suave); border-color: var(--acento); color: var(--acento); font-weight: 600; }
+  .foto { display: block; border: 2px dashed var(--linea); border-radius: 12px; text-align: center; padding: 22px 10px; color: var(--acento); font-weight: 600; background: var(--papel); cursor: pointer; } .foto img { max-width: 100%; max-height: 220px; display: block; margin: 0 auto 8px; border-radius: 8px; } .foto input { position: absolute; opacity: 0; width: 1px; height: 1px; } .foto:focus-within { outline: 2px solid var(--acento); }
+  .chip { display: inline-block; font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--acento-suave); color: var(--acento); } .chip.ok { background: var(--verde-suave); color: var(--verde); } .chip.ojo { background: var(--ambar-suave); color: var(--ambar); }
+  .aviso { padding: 12px 14px; border-radius: 10px; margin: 10px 0; } .aviso.error { background: var(--rojo-suave); color: var(--rojo); } .aviso.ok { background: var(--verde-suave); color: var(--verde); } .aviso.ojo { background: var(--ambar-suave); color: var(--ambar); }
+  .oculto { display: none !important; } .anulada { text-decoration: line-through; color: var(--suave); } summary { cursor: pointer; } details .doc { border-top: 1px solid var(--linea); padding: 10px 0 4px; margin-top: 8px; }
+  #entrar { max-width: 360px; margin: 10vh auto; padding: 0 16px; }
+  dialog { border: 0; border-radius: 12px; padding: 12px; max-width: 95vw; } dialog img { max-width: 100%; max-height: 75vh; display: block; } dialog::backdrop { background: #000a; }
+</style>
+</head>
+<body>
+<form id="entrar" class="oculto">
+  <h2>Rendir gastos</h2><p class="sub">Entra con tu cuenta de Cromtek.</p>
+  <div id="entrar-error" class="aviso error oculto" role="alert"></div>
+  <label for="correo">Correo</label><input id="correo" type="email" autocomplete="username" required>
+  <label for="clave">Clave</label><input id="clave" type="password" autocomplete="current-password" required>
+  <button class="b primario ancho" type="submit">Entrar</button>
+</form>
+<div id="app" class="oculto">
+  <header><div class="fila"><b>Rendir gastos</b><span class="det"><span id="yo"></span> <button class="link" id="salir" style="padding-right:0">Salir</button></span></div>
+    <nav><button data-tab="rendir" class="activo">Rendir</button><button data-tab="fondo">Mi fondo</button></nav></header>
+  <main><div id="aviso" role="status"></div><div id="rendir"></div><form id="form" class="oculto" novalidate></form><div id="fondo" class="oculto"></div></main>
+</div>
+<dialog id="ver"><div id="ver-c"></div><button class="b ancho" onclick="this.closest('dialog').close()">Cerrar</button></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = supabase.createClient("https://neeugizzxvxriewwrzqy.supabase.co", "sb_publishable_XeOYwDbGj_Y78QDVsjdfOQ_D1-GxTry", { db: { schema: "pagos" } });
+/* pagina */
+const $ = (q) => document.querySelector(q), esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pesos = (n) => (Number(n) < 0 ? "-$" : "$") + Math.abs(Number(n || 0)).toLocaleString("es-CL"), fecha = (f) => f ? f.slice(0, 10).split("-").reverse().join("-") : "";
+const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
+const TIPOS = [[39, "Boleta"], [33, "Factura"], [34, "Factura exenta"], [0, "Otro comprobante"]];
+let YO = null, UID = null, F = null, OCUPADO = false;
+const rutLimpio = (r) => String(r || "").toUpperCase().replace(/[^0-9K]/g, "");
+const rutBonito = (r) => { const x = rutLimpio(r); return x.length < 2 ? x : x.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "-" + x.slice(-1); };
+function rutOk(r) { const x = rutLimpio(r); if (!/^\d{7,8}[\dK]$/.test(x)) return false; let s = 0, m = 2; for (const c of x.slice(0, -1).split("").reverse()) { s += c * m; m = m === 7 ? 2 : m + 1; } const d = 11 - s % 11; return x.slice(-1) === (d === 11 ? "0" : d === 10 ? "K" : String(d)); }
+function aviso(t, c) { $("#aviso").innerHTML = t ? `<div class="aviso ${c}">${esc(t)}</div>` : ""; if (t) scrollTo(0, 0); }
+async function rpc(f, p) { const { data, error } = await sb.rpc(f, p); if (error) throw new Error(/fetch|network/i.test(error.message) ? "Sin conexión. Tus datos siguen aquí: vuelve a intentar" : error.message); if (data && data.ok === false) throw new Error(data.error); return data; }
+const guardar = (p) => rpc("rinde_guardar", { p });
+async function cargar() { YO = await rpc("rinde_mio"); $("#yo").textContent = YO.persona; pintarRendir(); pintarFondo(); }
+async function iniciar() {
+  const { data: { session } } = await sb.auth.getSession();
+  $("#entrar").classList.toggle("oculto", !!session); $("#app").classList.toggle("oculto", !session);
+  if (!session) return;
+  UID = session.user.id;
+  try { await cargar(); } catch (e) { $("#rendir").innerHTML = ""; aviso(e.message, "error"); }
+}
+const abierta = () => YO.rendiciones.find((r) => r.estado === "abierta"), vivas = (r) => r ? r.lineas.filter((l) => l.monto > 0) : [];
+const concepto = (id) => (YO.conceptos.find((c) => c.id === id) || {}).nombre;
+const tipo = (t) => (TIPOS.find((x) => x[0] === t) || [])[1] || "Documento";
+function doc(l, botones) {
+  const nula = !l.monto;
+  return `<div class="doc"><div class="par"><span class="${nula ? "anulada" : ""}">${esc(l.nombre || (l.tipo_doc === 0 || !l.rut ? l.detalle : "RUT " + rutBonito(l.rut)) || "Documento")}</span><span class="m">${nula ? "" : pesos(l.monto)}</span></div>
+    <div class="det">${esc([l.fecha && fecha(l.fecha), tipo(l.tipo_doc) + (l.folio ? " " + l.folio : ""), concepto(l.concepto) || (l.foto && !nula ? "Sin concepto" : ""), l.nombre || l.rut ? l.detalle : ""].filter(Boolean).join(" · "))}</div>
+    ${l.nota ? `<div class="det">${esc(l.nota)}</div>` : ""}${l.repetida && !nula ? '<span class="chip ojo">Repetido: este documento ya se rindió</span>' : ""}
+    <div>${l.foto ? `<button class="link" data-foto="${esc(l.foto)}">Ver foto</button>` : ""}${botones && !nula ? `<button class="link" data-editar="${l.id}">Corregir</button><button class="link" data-quitar="${l.id}">Quitar</button>` : ""}</div></div>`;
+}
+function pintarRendir() {
+  const r = abierta(), v = vivas(r), falta = YO.rendiciones.filter((x) => x.estado === "falta algo");
+  $("#rendir").innerHTML = `${falta.map((x) => `<div class="aviso ojo"><b>Rendición ${esc(x.referencia)}: falta algo</b><br>${esc(x.motivo)}<br>La está viendo quien aprueba los pagos. Si es un error tuyo, puedes corregirla.<br><button class="link" data-recuperar="${x.id}">Corregirla</button></div>`).join("")}
+    <h2>${v.length ? "Tu rendición abierta" : "Agrega tus gastos"}</h2>
+    <p class="sub">${v.length ? "Se guarda sola. Sigue agregando y envíala cuando esté completa." : "Guarda cada boleta o factura cuando la tengas en la mano. Las envías todas juntas al final."}</p>
+    ${v.length ? `<div class="caja"><div class="par"><span>${v.length} ${v.length === 1 ? "documento" : "documentos"}</span></div><div class="numero">${pesos(r.total)}</div>${v.map((l) => doc(l, true)).join("")}</div>` : ""}
+    <button class="b primario ancho" id="nuevo">Agregar documento</button>${v.length ? '<button class="b verde ancho" id="enviar">Enviar rendición</button>' : ""}`;
+}
+function pintarFondo() {
+  const ab = vivas(abierta()).reduce((a, l) => a + l.monto, 0), curso = Number(YO.por_reembolsar), chip = { pagada: "ok", "descontada de tu fondo": "ok", "falta algo": "ojo", abierta: "ojo" };
+  const chica = YO.fondos.filter((f) => f.clase === "caja chica"), rendir = YO.fondos.filter((f) => f.clase !== "caja chica"), suma = (l) => l.reduce((a, f) => a + Number(f.saldo), 0);
+  const fila = (t, n) => `<div class="par"><span>${t}</span><span class="m">${n}</span></div>`;
+  $("#fondo").innerHTML = `<h2>Mi fondo</h2>
+    ${chica.length ? `<div class="caja"><div class="det">${suma(chica) - curso - ab < 0 ? "Gastaste más que tu caja chica. Te lo reembolsamos igual" : "Te queda en tu caja chica"}</div><div class="numero">${pesos(suma(chica) - curso - ab)}</div>${fila("Caja chica", pesos(suma(chica)))}${fila("Enviado, por reembolsar", pesos(-curso))}${fila("Sin enviar todavía", pesos(-ab))}<div class="det" style="margin-top:8px">Cuando te reembolsamos, la caja vuelve a estar completa.</div></div>` : ""}
+    ${rendir.length ? `<div class="caja"><div class="det">Te queda por rendir</div><div class="numero">${pesos(suma(rendir))}</div>${rendir.map((f) => fila(esc(f.documento), pesos(f.saldo))).join("")}</div>` : ""}
+    ${YO.fondos.length ? "" : '<p class="sub">No tienes un fondo entregado. Lo que rindas te lo reembolsamos.</p>'}
+    <p class="det">Fondo según Laudus al ${new Date(YO.laudus_al).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}</p>
+    <h3>Mis rendiciones</h3>${YO.rendiciones.filter((r) => r.estado !== "abierta").map((r) => `<div class="caja"><details><summary><b>${esc(/^\d+$|^W/.test(r.referencia) ? "Rendición " + r.referencia : "Rendición")}</b> · ${fecha(r.fecha)}<div class="par"><span class="chip ${chip[r.estado] || ""}">${esc(r.estado)}</span><span class="m">${pesos(r.total)}</span></div>${r.motivo ? `<div class="det">${esc(r.motivo)}</div>` : ""}</summary>${r.lineas.map((l) => doc(l)).join("")}
+      ${r.web && ["enviada", "falta algo"].includes(r.estado) ? `<button class="b ancho" data-recuperar="${r.id}">Recuperar para corregir</button>` : ""}</details></div>`).join("") || '<p class="sub">Todavía no has enviado ninguna.</p>'}`;
+}
+// ---------- el formulario de un documento ----------
+function abrirForm(l) {
+  F = l ? { id: l.id, tipo_doc: l.tipo_doc, concepto: l.concepto, foto: l.foto } : { tipo_doc: 39, concepto: null, foto: null };
+  aviso(""); $("#rendir").classList.add("oculto"); $("#form").classList.remove("oculto");
+  $("#form").innerHTML = `<h2>${l ? "Corregir documento" : "Nuevo documento"}</h2><div id="f-error" role="alert"></div>
+    <label class="foto" id="f-foto"><span id="f-foto-t">${l ? "Cambiar la foto (ya hay una guardada)" : "Tomar o elegir la foto"}</span><input type="file" id="f-archivo" accept="image/*,application/pdf"></label>
+    <fieldset><legend>Tipo de documento</legend><div class="ops" id="f-tipo">${TIPOS.map(([k, n]) => `<button type="button" data-tipo="${k}">${n}</button>`).join("")}</div></fieldset>
+    <div id="f-emisor"><label for="f-rut">RUT de quien emite</label><input id="f-rut" autocomplete="off" autocapitalize="characters" placeholder="12.345.678-9" value="${esc(l && l.rut ? rutBonito(l.rut) : "")}"><div class="ops" id="f-sug" style="margin-top:8px"></div>
+      <label for="f-folio">Folio (número del documento)</label><input id="f-folio" inputmode="numeric" autocomplete="off" value="${esc(l && l.folio || "")}"></div>
+    <label for="f-fecha">Fecha del documento</label><input id="f-fecha" type="date" max="${hoy()}" value="${esc(l && l.fecha || "")}">
+    <label for="f-monto">Monto total</label><input id="f-monto" inputmode="numeric" autocomplete="off" placeholder="$" value="${l ? pesos(l.monto) : ""}">
+    <fieldset><legend>Concepto</legend><div class="ops" id="f-con">${YO.conceptos.map((c) => `<button type="button" data-con="${c.id}">${esc(c.nombre)}</button>`).join("")}<button type="button" data-con="">Ninguno calza</button></div></fieldset>
+    <label for="f-det" id="f-det-t">Detalle</label><input id="f-det" maxlength="200" value="${esc(l && l.detalle || "")}">
+    <button class="b primario ancho" type="submit" id="f-ok">Guardar documento</button><button class="b ancho" type="button" id="f-no">Volver sin guardar</button>`;
+  if (l && l.concepto == null) F.concepto = "";
+  marcar(); sugerir(); scrollTo(0, 0);
+}
+function marcar() {
+  document.querySelectorAll("#f-tipo button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.tipo === F.tipo_doc)));
+  document.querySelectorAll("#f-con button").forEach((b) => b.setAttribute("aria-pressed", String(F.concepto !== null && b.dataset.con === String(F.concepto))));
+  $("#f-emisor").classList.toggle("oculto", F.tipo_doc === 0);
+  $("#f-det-t").textContent = F.tipo_doc === 0 || F.concepto === "" ? "Detalle: qué se compró" : "Detalle (opcional)";
+}
+function sugerir() {
+  const q = $("#f-rut").value.trim(), n = rutLimpio(q), t = q.toLowerCase(), l = YO.emisores.filter((e) => !q || (/\d/.test(q) ? rutLimpio(e.rut).startsWith(n) : (e.nombre || "").toLowerCase().includes(t))).filter((e) => rutLimpio(e.rut) !== n).slice(0, 4);
+  const ya = YO.emisores.find((e) => rutLimpio(e.rut) === n);
+  $("#f-sug").innerHTML = (ya && ya.nombre ? `<span class="det">${esc(ya.nombre)}</span>` : "") + (ya ? "" : l.map((e) => `<button type="button" data-rut="${esc(e.rut)}">${esc(e.nombre || rutBonito(e.rut))}</button>`).join(""));
+}
+const leerImagen = (a) => new Promise((ok, no) => { const u = URL.createObjectURL(a), i = new Image(); i.onload = () => ok([i, u]); i.onerror = () => no(new Error("No pude abrir esa foto. Prueba tomándola de nuevo")); i.src = u; });
+async function achicar(a) {
+  if (a.type === "application/pdf") { if (a.size > 5242880) throw new Error("Ese PDF pesa más de 5 MB. Sácale una foto"); return a; }
+  const [i, u] = await leerImagen(a), k = Math.min(1, 1600 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement("canvas");
+  c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+  return new Promise((ok, no) => c.toBlob((b) => b ? ok(b) : no(new Error("No pude preparar la foto")), "image/jpeg", 0.75));
+}
+$("#form").addEventListener("change", async (ev) => {
+  if (ev.target.id !== "f-archivo" || !ev.target.files[0]) return;
+  $("#f-error").innerHTML = "";
+  try { F.archivo = await achicar(ev.target.files[0]); F.subida = null; const img = F.archivo.type === "image/jpeg";
+    $("#f-foto").querySelector("img")?.remove(); if (img) { const i = new Image(); i.alt = "Foto del documento"; i.src = URL.createObjectURL(F.archivo); $("#f-foto").prepend(i); }
+    $("#f-foto-t").textContent = img ? "Cambiar la foto" : "PDF listo. Cambiarlo"; }
+  catch (e) { errorForm(e.message); }
+});
+$("#form").addEventListener("input", (ev) => {
+  if (ev.target.id === "f-rut") sugerir();
+  if (ev.target.id === "f-monto") { const n = ev.target.value.replace(/\D/g, ""); ev.target.value = n ? pesos(n) : ""; }
+});
+$("#form").addEventListener("focusout", (ev) => { if (ev.target.id === "f-rut" && /\d/.test(ev.target.value)) { ev.target.value = rutBonito(ev.target.value); sugerir(); } });
+$("#form").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.tipo) { F.tipo_doc = +b.dataset.tipo; marcar(); }
+  else if (b.dataset.con !== undefined) { F.concepto = b.dataset.con === "" ? "" : +b.dataset.con; marcar(); }
+  else if (b.dataset.rut) { const e = YO.emisores.find((x) => x.rut === b.dataset.rut); $("#f-rut").value = rutBonito(e.rut); if (e.tipo_doc) F.tipo_doc = e.tipo_doc; if (e.concepto && F.concepto === null) F.concepto = e.concepto; marcar(); sugerir(); $("#f-folio").focus(); }
+  else if (b.id === "f-no") cerrarForm();
+});
+function cerrarForm() { F = null; $("#form").classList.add("oculto"); $("#rendir").classList.remove("oculto"); scrollTo(0, 0); }
+function errorForm(t) { $("#f-error").innerHTML = `<div class="aviso error">${esc(t)}</div>`; scrollTo(0, 0); }
+$("#form").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); if (OCUPADO) return;
+  const p = { accion: "documento", id: F.id, tipo_doc: F.tipo_doc, fecha: $("#f-fecha").value, monto: $("#f-monto").value.replace(/\D/g, ""), concepto: F.concepto || null, detalle: $("#f-det").value.trim() };
+  if (F.tipo_doc) { p.rut = $("#f-rut").value; p.folio = $("#f-folio").value; }
+  const falta = !F.archivo && !F.foto ? "Falta la foto del documento" : F.tipo_doc && !rutOk(p.rut) ? "Revisa el RUT de quien emite: no es válido" : F.tipo_doc && !/\d/.test(p.folio) ? "Falta el folio" : !p.fecha ? "Falta la fecha" : p.fecha > hoy() ? "La fecha no puede ser futura" : !+p.monto ? "Falta el monto" : F.concepto === null ? "Elige un concepto. Si no hay uno que sirva, marca «Ninguno calza»" : (F.tipo_doc === 0 || F.concepto === "") && !p.detalle ? "Escribe en el detalle qué se compró" : "";
+  if (falta) return errorForm(falta);
+  OCUPADO = true; const b = $("#f-ok"); b.disabled = true; b.textContent = "Guardando…";
+  try {
+    if (F.archivo && !F.subida) {
+      const n = `${UID}/${crypto.randomUUID()}.${F.archivo.type === "application/pdf" ? "pdf" : "jpg"}`, { error } = await sb.storage.from("rendiciones").upload(n, F.archivo, { contentType: F.archivo.type });
+      if (error) throw new Error("No pude subir la foto. Revisa tu conexión y vuelve a apretar Guardar");
+      F.subida = n;
+    }
+    p.foto = F.subida || F.foto;
+    const r = await guardar(p); cerrarForm();
+    aviso(r.repetida ? "Guardado, pero ese documento ya se rindió antes. Si es el mismo, quítalo: si lo envías así, la rendición no se paga hasta que alguien lo revise." : "Documento guardado.", r.repetida ? "ojo" : "ok");
+    await cargar();
+  } catch (e) { if (F) { errorForm(e.message); b.disabled = false; b.textContent = "Guardar documento"; } else aviso(e.message, "error"); }
+  OCUPADO = false;
+});
+// ---------- botones ----------
+document.querySelector("nav").addEventListener("click", (ev) => { const t = ev.target.dataset.tab; if (!t) return; if (F && !confirm("Hay un documento sin guardar. ¿Salir igual?")) return; if (F) cerrarForm(); aviso(""); document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("activo", b.dataset.tab === t)); $("#rendir").classList.toggle("oculto", t !== "rendir"); $("#fondo").classList.toggle("oculto", t !== "fondo"); });
+document.querySelector("main").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button"); if (!b || F || OCUPADO) return;
+  const hacer = async (f) => { OCUPADO = true; b.disabled = true; try { await f(); } catch (e) { aviso(e.message, "error"); } b.disabled = false; OCUPADO = false; };
+  if (b.id === "nuevo") abrirForm();
+  else if (b.dataset.editar) abrirForm(abierta().lineas.find((l) => l.id === +b.dataset.editar));
+  else if (b.dataset.quitar) { if (confirm("¿Quitar este documento de la rendición?")) hacer(async () => { await guardar({ accion: "quitar", id: +b.dataset.quitar }); await cargar(); aviso("Documento quitado.", "ok"); }); }
+  else if (b.id === "enviar") { const r = abierta(); if (confirm(`¿Enviar ${vivas(r).length} documentos por ${pesos(r.total)}?`)) hacer(async () => { const x = await guardar({ accion: "enviar" }); await cargar(); aviso(x.falta ? `Enviada, pero queda en revisión: ${x.falta}` : `Rendición ${x.referencia} enviada por ${pesos(x.total)}. Puedes seguirla en «Mi fondo».`, x.falta ? "ojo" : "ok"); }); }
+  else if (b.dataset.recuperar) { if (confirm("La rendición vuelve a quedar abierta y no se paga hasta que la envíes de nuevo. ¿Seguir?")) hacer(async () => { await guardar({ accion: "recuperar", id: +b.dataset.recuperar }); await cargar(); document.querySelector('[data-tab="rendir"]').click(); aviso("Ya la puedes corregir. Acuérdate de enviarla de nuevo.", "ok"); }); }
+  else if (b.dataset.foto) hacer(async () => { const { data, error } = await sb.storage.from("rendiciones").createSignedUrl(b.dataset.foto, 300); if (error) throw new Error("No pude abrir la foto"); $("#ver-c").innerHTML = /\.pdf$/.test(b.dataset.foto) ? `<a href="${esc(data.signedUrl)}" target="_blank" rel="noopener">Abrir el PDF</a>` : `<img alt="Foto del documento" src="${esc(data.signedUrl)}">`; $("#ver").showModal(); });
+});
+$("#entrar").addEventListener("submit", async (ev) => { ev.preventDefault(); const er = $("#entrar-error"); er.classList.add("oculto"); const { error } = await sb.auth.signInWithPassword({ email: $("#correo").value.trim().toLowerCase(), password: $("#clave").value }); $("#clave").value = ""; if (error) { er.textContent = "No pude entrar. Revisa tu correo y tu clave."; er.classList.remove("oculto"); return; } iniciar(); });
+$("#salir").addEventListener("click", async () => { await sb.auth.signOut({ scope: "local" }); location.reload(); });
+iniciar();
+</script>
+</body>
+</html>
