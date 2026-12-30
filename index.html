@@ -23,7 +23,7 @@
   .b.primario { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; } .b.verde { background: var(--verde); border-color: var(--verde); color: #fff; font-weight: 600; }
   .b.ancho { width: 100%; margin-top: 10px; } .b:disabled { opacity: .5; } .link { font: inherit; font-size: 14px; border: 0; background: none; color: var(--acento); padding: 10px 14px 10px 0; min-height: 44px; }
   label, fieldset legend { display: block; font-size: 14px; font-weight: 600; margin: 16px 0 6px; padding: 0; } fieldset { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; } fieldset legend { margin: 0 0 6px; }
-  input:not([type=file]), textarea { width: 100%; font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); color: var(--tinta); }
+  select, input:not([type=file]), textarea { width: 100%; font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); color: var(--tinta); }
   .ops { display: flex; flex-wrap: wrap; gap: 8px; } .ops button { font: inherit; font-size: 15px; padding: 9px 13px; min-height: 44px; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); color: var(--tinta); text-align: left; } .ops button[aria-pressed=true] { background: var(--acento-suave); border-color: var(--acento); color: var(--acento); font-weight: 600; }
   .foto { display: block; border: 2px dashed var(--linea); border-radius: 12px; text-align: center; padding: 22px 10px; color: var(--acento); font-weight: 600; background: var(--papel); cursor: pointer; } .foto img { max-width: 100%; max-height: 220px; display: block; margin: 0 auto 8px; border-radius: 8px; } .foto input { position: absolute; opacity: 0; width: 1px; height: 1px; } .foto:focus-within { outline: 2px solid var(--acento); }
   .chip { display: inline-block; font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--acento-suave); color: var(--acento); } .chip.ok { background: var(--verde-suave); color: var(--verde); } .chip.ojo { background: var(--ambar-suave); color: var(--ambar); }
@@ -43,8 +43,8 @@
 </form>
 <div id="app" class="oculto">
   <header><div class="fila"><b>Rendir gastos</b><span class="det"><span id="yo"></span> <button class="link" id="salir" style="padding-right:0">Salir</button></span></div>
-    <nav><button data-tab="rendir" class="activo">Rendir</button><button data-tab="fondo">Mi fondo</button></nav></header>
-  <main><div id="aviso" role="status"></div><div id="rendir"></div><form id="form" class="oculto" novalidate></form><div id="fondo" class="oculto"></div></main>
+    <nav><button data-tab="rendir" class="activo">Rendir</button><button data-tab="pedir">Pedir fondos</button><button data-tab="fondo">Mi fondo</button></nav></header>
+  <main><div id="mirar"></div><div id="aviso" role="status"></div><div id="rendir"></div><form id="form" class="oculto" novalidate></form><div id="pedir" class="oculto"></div><div id="fondo" class="oculto"></div></main>
 </div>
 <dialog id="ver"><div id="ver-c"></div><button class="b ancho" onclick="this.closest('dialog').close()">Cerrar</button></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -55,14 +55,24 @@ const $ = (q) => document.querySelector(q), esc = (x) => String(x ?? "").replace
 const pesos = (n) => (Number(n) < 0 ? "-$" : "$") + Math.abs(Number(n || 0)).toLocaleString("es-CL"), fecha = (f) => f ? f.slice(0, 10).split("-").reverse().join("-") : "";
 const hoy = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Santiago" });
 const TIPOS = [[39, "Boleta"], [33, "Factura"], [34, "Factura exenta"], [0, "Otro comprobante"]];
-let YO = null, UID = null, F = null, OCUPADO = false;
+let MIRO = null, YO = null, UID = null, F = null, OCUPADO = false;
 const rutLimpio = (r) => String(r || "").toUpperCase().replace(/[^0-9K]/g, "");
 const rutBonito = (r) => { const x = rutLimpio(r); return x.length < 2 ? x : x.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "-" + x.slice(-1); };
 function rutOk(r) { const x = rutLimpio(r); if (!/^\d{7,8}[\dK]$/.test(x)) return false; let s = 0, m = 2; for (const c of x.slice(0, -1).split("").reverse()) { s += c * m; m = m === 7 ? 2 : m + 1; } const d = 11 - s % 11; return x.slice(-1) === (d === 11 ? "0" : d === 10 ? "K" : String(d)); }
 function aviso(t, c) { $("#aviso").innerHTML = t ? `<div class="aviso ${c}">${esc(t)}</div>` : ""; if (t) scrollTo(0, 0); }
 async function rpc(f, p) { const { data, error } = await sb.rpc(f, p); if (error) throw new Error(/fetch|network/i.test(error.message) ? "Sin conexión. Tus datos siguen aquí: vuelve a intentar" : error.message); if (data && data.ok === false) throw new Error(data.error); return data; }
 const guardar = (p) => rpc("rinde_guardar", { p });
-async function cargar() { YO = await rpc("rinde_mio"); $("#yo").textContent = YO.persona; pintarRendir(); pintarFondo(); }
+async function cargar() {
+  YO = await rpc("rinde_mio", MIRO ? { p_persona: MIRO } : undefined);
+  const solo = !YO.persona;      // quien edita las reglas y no rinde: elige a quién mirar
+  $("#mirar").innerHTML = YO.mira ? `<label for="m-quien">Ver como la ve</label><select id="m-quien"><option value="">${solo ? "Elige una persona…" : "Mi cuenta"}</option>${YO.mira.map((x) => `<option value="${esc(x.id)}"${x.id === MIRO ? " selected" : ""}>${esc(x.nombre)}${x.entra ? "" : " (todavía rinde por correo)"}</option>`).join("")}</select>${MIRO ? '<div class="aviso ojo">Solo estás mirando: aquí no puedes enviar ni cambiar nada.</div>' : ""}` : "";
+  document.querySelector("nav").classList.toggle("oculto", solo);
+  $("#yo").textContent = MIRO || solo ? "" : YO.persona;
+  if (solo) { ["rendir", "pedir", "fondo"].forEach((x) => { $("#" + x).innerHTML = ""; }); return; }
+  pintarRendir(); pintarPedir(); pintarFondo();
+  if (MIRO) document.querySelectorAll("[data-editar],[data-quitar],[data-recuperar],[data-nopedir],#enviar").forEach((b) => b.remove());
+  if (MIRO) document.querySelectorAll("#nuevo,#p-ok").forEach((b) => { b.disabled = true; });
+}
 async function iniciar() {
   const { data: { session } } = await sb.auth.getSession();
   $("#entrar").classList.toggle("oculto", !!session); $("#app").classList.toggle("oculto", !session);
@@ -88,13 +98,19 @@ function pintarRendir() {
     ${v.length ? `<div class="caja"><div class="par"><span>${v.length} ${v.length === 1 ? "documento" : "documentos"}</span></div><div class="numero">${pesos(r.total)}</div>${v.map((l) => doc(l, true)).join("")}</div>` : ""}
     <button class="b primario ancho" id="nuevo">Agregar documento</button>${v.length ? '<button class="b verde ancho" id="enviar">Enviar rendición</button>' : ""}`;
 }
+function pintarPedir() {
+  const chip = { entregado: "ok", "en pago": "", pedido: "ojo" }, limpio = (t) => t.replace(/^(Formulario · |Solicitud de fondos: )/, "");
+  $("#pedir").innerHTML = `<h2>Pedir fondos</h2><p class="sub">Para un gasto que viene. Cuando te lo transfieren, queda anotado como tu fondo y lo rindes aquí.</p>
+    <form id="p-form" novalidate><label for="p-monto">Monto</label><input id="p-monto" inputmode="numeric" autocomplete="off" placeholder="$"><label for="p-para">Para qué</label><input id="p-para" maxlength="200" placeholder="Viaje a terreno, compra de…"><label for="p-fecha">Para cuándo</label><input id="p-fecha" type="date" min="${hoy()}"><button class="b primario ancho" type="submit" id="p-ok">Pedir</button></form>
+    <h3>Mis pedidos</h3>${YO.pedidos.map((x) => `<div class="caja"><div class="par"><span>${esc(limpio(x.para || ""))}</span><span class="m">${x.monto ? pesos(x.monto) : ""}</span></div><div class="det">${fecha(x.fecha)} <span class="chip ${chip[x.estado] || ""}">${esc(x.estado)}</span></div>${x.web && x.estado === "pedido" ? `<button class="link" data-nopedir="${x.id}">Anular pedido</button>` : ""}</div>`).join("") || '<p class="sub">No has pedido fondos.</p>'}`;
+}
 function pintarFondo() {
   const ab = vivas(abierta()).reduce((a, l) => a + l.monto, 0), curso = Number(YO.por_reembolsar), chip = { pagada: "ok", "descontada de tu fondo": "ok", "falta algo": "ojo", abierta: "ojo" };
   const chica = YO.fondos.filter((f) => f.clase === "caja chica"), rendir = YO.fondos.filter((f) => f.clase !== "caja chica"), suma = (l) => l.reduce((a, f) => a + Number(f.saldo), 0);
   const fila = (t, n) => `<div class="par"><span>${t}</span><span class="m">${n}</span></div>`;
   $("#fondo").innerHTML = `<h2>Mi fondo</h2>
     ${chica.length ? `<div class="caja"><div class="det">${suma(chica) - curso - ab < 0 ? "Gastaste más que tu caja chica. Te lo reembolsamos igual" : "Te queda en tu caja chica"}</div><div class="numero">${pesos(suma(chica) - curso - ab)}</div>${fila("Caja chica", pesos(suma(chica)))}${fila("Enviado, por reembolsar", pesos(-curso))}${fila("Sin enviar todavía", pesos(-ab))}<div class="det" style="margin-top:8px">Cuando te reembolsamos, la caja vuelve a estar completa.</div></div>` : ""}
-    ${rendir.length ? `<div class="caja"><div class="det">Te queda por rendir</div><div class="numero">${pesos(suma(rendir))}</div>${rendir.map((f) => fila(esc(f.documento), pesos(f.saldo))).join("")}</div>` : ""}
+    ${rendir.length ? `<div class="caja"><div class="det">Te queda por rendir</div><div class="numero">${pesos(suma(rendir) - YO.por_descontar)}</div>${rendir.map((f) => fila("Fondo " + esc(f.documento) + (f.saldo < 0 ? " (te debemos)" : ""), pesos(f.saldo))).join("")}${YO.por_descontar ? fila("Enviado, por descontar", pesos(-YO.por_descontar)) : ""}</div>` : ""}
     ${YO.fondos.length ? "" : '<p class="sub">No tienes un fondo entregado. Lo que rindas te lo reembolsamos.</p>'}
     <p class="det">Fondo según Laudus al ${new Date(YO.laudus_al).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}</p>
     <h3>Mis rendiciones</h3>${YO.rendiciones.filter((r) => r.estado !== "abierta").map((r) => `<div class="caja"><details><summary><b>${esc(/^\d+$|^W/.test(r.referencia) ? "Rendición " + r.referencia : "Rendición")}</b> · ${fecha(r.fecha)}<div class="par"><span class="chip ${chip[r.estado] || ""}">${esc(r.estado)}</span><span class="m">${pesos(r.total)}</span></div>${r.motivo ? `<div class="det">${esc(r.motivo)}</div>` : ""}</summary>${r.lineas.map((l) => doc(l)).join("")}
@@ -178,8 +194,20 @@ $("#form").addEventListener("submit", async (ev) => {
   } catch (e) { if (F) { errorForm(e.message); b.disabled = false; b.textContent = "Guardar documento"; } else aviso(e.message, "error"); }
   OCUPADO = false;
 });
+$("#pedir").addEventListener("input", (ev) => { if (ev.target.id === "p-monto") { const n = ev.target.value.replace(/\D/g, ""); ev.target.value = n ? pesos(n) : ""; } });
+$("#pedir").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); if (OCUPADO || MIRO) return;
+  const p = { accion: "pedir", monto: $("#p-monto").value.replace(/\D/g, ""), detalle: $("#p-para").value.trim(), fecha: $("#p-fecha").value };
+  const falta = !+p.monto ? "Falta el monto" : !p.detalle ? "Escribe para qué necesitas la plata" : !p.fecha ? "Falta para cuándo la necesitas" : p.fecha < hoy() ? "Esa fecha ya pasó" : "";
+  if (falta) return aviso(falta, "error");
+  if (!confirm(`¿Pedir ${pesos(p.monto)}?`)) return;
+  OCUPADO = true; const b = $("#p-ok"); b.disabled = true;
+  try { await guardar(p); await cargar(); aviso("Pedido enviado. Aquí mismo verás cuando esté en pago y entregado.", "ok"); } catch (e) { aviso(e.message, "error"); b.disabled = false; }
+  OCUPADO = false;
+});
+$("#mirar").addEventListener("change", async (ev) => { if (F) cerrarForm(); aviso(""); MIRO = ev.target.value || null; try { await cargar(); } catch (e) { aviso(e.message, "error"); } });
 // ---------- botones ----------
-document.querySelector("nav").addEventListener("click", (ev) => { const t = ev.target.dataset.tab; if (!t) return; if (F && !confirm("Hay un documento sin guardar. ¿Salir igual?")) return; if (F) cerrarForm(); aviso(""); document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("activo", b.dataset.tab === t)); $("#rendir").classList.toggle("oculto", t !== "rendir"); $("#fondo").classList.toggle("oculto", t !== "fondo"); });
+document.querySelector("nav").addEventListener("click", (ev) => { const t = ev.target.dataset.tab; if (!t) return; if (F && !confirm("Hay un documento sin guardar. ¿Salir igual?")) return; if (F) cerrarForm(); aviso(""); document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("activo", b.dataset.tab === t)); ["rendir", "pedir", "fondo"].forEach((x) => $("#" + x).classList.toggle("oculto", t !== x)); });
 document.querySelector("main").addEventListener("click", async (ev) => {
   const b = ev.target.closest("button"); if (!b || F || OCUPADO) return;
   const hacer = async (f) => { OCUPADO = true; b.disabled = true; try { await f(); } catch (e) { aviso(e.message, "error"); } b.disabled = false; OCUPADO = false; };
@@ -187,6 +215,7 @@ document.querySelector("main").addEventListener("click", async (ev) => {
   else if (b.dataset.editar) abrirForm(abierta().lineas.find((l) => l.id === +b.dataset.editar));
   else if (b.dataset.quitar) { if (confirm("¿Quitar este documento de la rendición?")) hacer(async () => { await guardar({ accion: "quitar", id: +b.dataset.quitar }); await cargar(); aviso("Documento quitado.", "ok"); }); }
   else if (b.id === "enviar") { const r = abierta(); if (confirm(`¿Enviar ${vivas(r).length} documentos por ${pesos(r.total)}?`)) hacer(async () => { const x = await guardar({ accion: "enviar" }); await cargar(); aviso(x.falta ? `Enviada, pero queda en revisión: ${x.falta}` : `Rendición ${x.referencia} enviada por ${pesos(x.total)}. Puedes seguirla en «Mi fondo».`, x.falta ? "ojo" : "ok"); }); }
+  else if (b.dataset.nopedir) { if (confirm("¿Anular este pedido?")) hacer(async () => { await guardar({ accion: "anular pedido", id: +b.dataset.nopedir }); await cargar(); aviso("Pedido anulado.", "ok"); }); }
   else if (b.dataset.recuperar) { if (confirm("La rendición vuelve a quedar abierta y no se paga hasta que la envíes de nuevo. ¿Seguir?")) hacer(async () => { await guardar({ accion: "recuperar", id: +b.dataset.recuperar }); await cargar(); document.querySelector('[data-tab="rendir"]').click(); aviso("Ya la puedes corregir. Acuérdate de enviarla de nuevo.", "ok"); }); }
   else if (b.dataset.foto) hacer(async () => { const { data, error } = await sb.storage.from("rendiciones").createSignedUrl(b.dataset.foto, 300); if (error) throw new Error("No pude abrir la foto"); $("#ver-c").innerHTML = /\.pdf$/.test(b.dataset.foto) ? `<a href="${esc(data.signedUrl)}" target="_blank" rel="noopener">Abrir el PDF</a>` : `<img alt="Foto del documento" src="${esc(data.signedUrl)}">`; $("#ver").showModal(); });
 });
